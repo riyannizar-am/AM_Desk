@@ -266,11 +266,21 @@ function loadTemplate(id, name) {
                 });
             } catch (e) {
                 console.error("API Error Response:", text);
-                showToast("Server Error: " + text.substring(0, 50), "error");
+                const container = document.getElementById('steps-container');
+                container.innerHTML = `
+                    <div class="bg-red-50 border-l-4 border-red-500 p-4 text-red-700 overflow-auto max-h-96 font-mono text-xs whitespace-pre-wrap">
+                        <h3 class="font-bold mb-2">API Server Error Debug Mode</h3>
+                        <p class="mb-2">Raw response from server:</p>
+                        <pre class="bg-red-100/50 p-3 rounded border border-red-200">${text || '[Empty Response]'}</pre>
+                    </div>
+                `;
+                showToast("API returned invalid JSON. See right panel.", "error");
             }
         })
         .catch(err => {
             console.error("Fetch failed:", err);
+            const container = document.getElementById('steps-container');
+            container.innerHTML = `<div class="p-4 text-center text-red-500 font-bold">Network Error: ${err.message}</div>`;
             showToast("Network Error", "error");
         });
 }
