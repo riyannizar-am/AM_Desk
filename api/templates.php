@@ -1,5 +1,9 @@
 <?php
 // /api/templates.php
+ini_set('display_errors', 1);
+ini_set('display_startup_errors', 1);
+error_reporting(E_ALL);
+
 require_once __DIR__ . '/../includes/config.php';
 require_once __DIR__ . '/../includes/functions.php';
 
@@ -51,7 +55,12 @@ switch ($action) {
     case 'get_steps':
         $type_id = (int)$_GET['type_id'];
         $steps = get_substep_templates($type_id);
-        echo json_encode(['steps' => $steps]);
+        $output = json_encode(['steps' => $steps]);
+        if ($output === false) {
+            echo "JSON ENCODE ERROR: " . json_last_error_msg();
+        } else {
+            echo $output;
+        }
         break;
 
     case 'save_step':
