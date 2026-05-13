@@ -232,56 +232,40 @@ function loadTemplate(id, name) {
     document.querySelector(`.type-item[data-id="${id}"]`).classList.add('bg-amber-50', 'border-r-4', 'border-amber-500');
 
     fetch(`${API_URL}?action=get_steps&type_id=${id}`)
-        .then(res => res.text())
-        .then(text => {
-            try {
-                const data = JSON.parse(text);
-                const container = document.getElementById('steps-container');
-                container.innerHTML = '';
-                
-                if (!data.steps || data.steps.length === 0) {
-                    container.innerHTML = '<div class="p-4 text-center text-slate-500">No substeps found for this template.</div>';
-                    return;
-                }
-                
-                data.steps.forEach((step, index) => {
-                    const div = document.createElement('div');
-                    div.className = 'bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between group';
-                    div.innerHTML = `
-                        <div class="flex items-center">
-                            <div class="w-8 h-8 bg-slate-100 text-slate-500 rounded-full flex items-center justify-center font-bold text-xs mr-4">${step.step_order}</div>
-                            <div>
-                                <h4 class="font-bold text-slate-800">${step.title}</h4>
-                                <p class="text-xs text-slate-500">${step.description}</p>
-                            </div>
+        .then(res => res.json())
+        .then(data => {
+            const container = document.getElementById('steps-container');
+            container.innerHTML = '';
+            
+            if (!data.steps || data.steps.length === 0) {
+                container.innerHTML = '<div class="p-4 text-center text-slate-500">No substeps found for this template.</div>';
+                return;
+            }
+            
+            data.steps.forEach((step, index) => {
+                const div = document.createElement('div');
+                div.className = 'bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between group';
+                div.innerHTML = `
+                    <div class="flex items-center">
+                        <div class="w-8 h-8 bg-slate-100 text-slate-500 rounded-full flex items-center justify-center font-bold text-xs mr-4">${step.step_order}</div>
+                        <div>
+                            <h4 class="font-bold text-slate-800">${step.title}</h4>
+                            <p class="text-xs text-slate-500">${step.description}</p>
                         </div>
-                        <div class="flex items-center space-x-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                            <button onclick='moveStep(${step.id}, "up")' class="p-2 text-slate-400 hover:text-amber-600"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15l7-7 7 7"></path></svg></button>
-                            <button onclick='moveStep(${step.id}, "down")' class="p-2 text-slate-400 hover:text-amber-600"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg></button>
-                            <button onclick='openStepModal(${JSON.stringify(step).replace(/'/g, "&apos;")})' class="p-2 text-slate-400 hover:text-blue-600"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg></button>
-                            <button onclick="deleteStep(${step.id})" class="p-2 text-slate-400 hover:text-red-600"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg></button>
-                        </div>
-                    `;
-                    container.appendChild(div);
-                });
-            } catch (e) {
-                console.error("API Error Response:", text);
-                const container = document.getElementById('steps-container');
-                container.innerHTML = `
-                    <div class="bg-red-50 border-l-4 border-red-500 p-4 text-red-700 overflow-auto max-h-96 font-mono text-xs whitespace-pre-wrap">
-                        <h3 class="font-bold mb-2">API Server Error Debug Mode</h3>
-                        <p class="mb-2">Raw response from server:</p>
-                        <pre class="bg-red-100/50 p-3 rounded border border-red-200">${text || '[Empty Response]'}</pre>
+                    </div>
+                    <div class="flex items-center space-x-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <button onclick='moveStep(${step.id}, "up")' class="p-2 text-slate-400 hover:text-amber-600"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15l7-7 7 7"></path></svg></button>
+                        <button onclick='moveStep(${step.id}, "down")' class="p-2 text-slate-400 hover:text-amber-600"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg></button>
+                        <button onclick='openStepModal(${JSON.stringify(step).replace(/'/g, "&apos;")})' class="p-2 text-slate-400 hover:text-blue-600"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg></button>
+                        <button onclick="deleteStep(${step.id})" class="p-2 text-slate-400 hover:text-red-600"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg></button>
                     </div>
                 `;
-                showToast("API returned invalid JSON. See right panel.", "error");
-            }
+                container.appendChild(div);
+            });
         })
         .catch(err => {
-            console.error("Fetch failed:", err);
-            const container = document.getElementById('steps-container');
-            container.innerHTML = `<div class="p-4 text-center text-red-500 font-bold">Network Error: ${err.message}</div>`;
-            showToast("Network Error", "error");
+            console.error("Fetch error:", err);
+            showToast("Failed to load steps. Please try again.", "error");
         });
 }
 
