@@ -37,9 +37,14 @@ include __DIR__ . '/includes/sidebar.php';
                                 <?= $type['is_fixed'] ? 'Fixed' : 'Variable' ?> <?= $type['recurrence'] ? '('.$type['recurrence'].')' : '' ?>
                             </span>
                         </button>
-                        <button onclick="deleteType(<?= $type['id'] ?>)" class="p-4 text-slate-300 hover:text-red-600 opacity-0 group-hover:opacity-100 transition-all" title="Delete Template">
-                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
-                        </button>
+                        <div class="flex opacity-0 group-hover:opacity-100 transition-all">
+                            <button onclick="openTypeModal(<?= htmlspecialchars(json_encode($type), ENT_QUOTES, 'UTF-8') ?>)" class="p-4 text-slate-300 hover:text-blue-600" title="Edit Template">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg>
+                            </button>
+                            <button onclick="deleteType(<?= $type['id'] ?>)" class="p-4 text-slate-300 hover:text-red-600" title="Delete Template">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                            </button>
+                        </div>
                     </div>
                 <?php endforeach; ?>
             </div>
@@ -57,7 +62,7 @@ include __DIR__ . '/includes/sidebar.php';
                     <div>
                         <h2 id="current-type-name" class="text-xl font-bold text-slate-900">Event Name</h2>
                         <div class="mt-2 p-3 bg-blue-50 border border-blue-100 rounded-lg text-[10px] text-blue-700 font-medium max-w-md italic">
-                            "Changes to templates only affect future events. Existing open events are not changed."
+                            "Changes to templates immediately apply to all existing open events using this template."
                         </div>
                     </div>
                     <button onclick="openStepModal()" class="bg-slate-800 text-white px-4 py-2 rounded-lg text-sm font-bold shadow-sm hover:bg-slate-900 transition-all flex items-center">
@@ -81,13 +86,14 @@ include __DIR__ . '/includes/sidebar.php';
         <div class="modal-content inline-block align-bottom bg-white rounded-xl text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg w-full scale-95 opacity-0">
             <form onsubmit="saveType(event)">
                 <input type="hidden" name="csrf_token" value="<?= e($_SESSION['csrf_token']) ?>">
+                <input type="hidden" id="edit_type_id" name="type_id" value="">
                 <div class="bg-white px-6 py-6 border-b border-slate-200">
-                    <h3 class="text-lg leading-6 font-semibold text-slate-800">Add New Event Type</h3>
+                    <h3 class="text-lg leading-6 font-semibold text-slate-800" id="type-modal-title">Add New Event Type</h3>
                 </div>
                 <div class="px-6 py-6 space-y-4">
                     <div>
                         <label class="block text-sm font-medium text-slate-700 mb-1">Event Type Name</label>
-                        <input type="text" name="name" required class="w-full px-3 py-2 border border-slate-300 rounded-md focus:ring-amber-500 focus:border-amber-500 sm:text-sm">
+                        <input type="text" name="name" id="type_name" required class="w-full px-3 py-2 border border-slate-300 rounded-md focus:ring-amber-500 focus:border-amber-500 sm:text-sm">
                     </div>
                     <div class="flex items-center space-x-6">
                         <label class="inline-flex items-center">
@@ -99,7 +105,7 @@ include __DIR__ . '/includes/sidebar.php';
                     <div id="fixed-settings" class="hidden space-y-4 pt-2 border-t border-slate-100">
                         <div>
                             <label class="block text-sm font-medium text-slate-700 mb-1">Recurrence</label>
-                            <select name="recurrence" class="w-full px-3 py-2 border border-slate-300 rounded-md focus:ring-amber-500 focus:border-amber-500 sm:text-sm">
+                            <select name="recurrence" id="type_recurrence" class="w-full px-3 py-2 border border-slate-300 rounded-md focus:ring-amber-500 focus:border-amber-500 sm:text-sm">
                                 <option value="weekly">Weekly</option>
                                 <option value="monthly" selected>Monthly</option>
                                 <option value="yearly">Yearly</option>
@@ -107,12 +113,12 @@ include __DIR__ . '/includes/sidebar.php';
                         </div>
                         <div>
                             <label class="block text-sm font-medium text-slate-700 mb-1">Auto-Create On (Day/Date)</label>
-                            <input type="number" name="auto_create_day" min="1" max="31" placeholder="e.g. 1 for 1st of month" class="w-full px-3 py-2 border border-slate-300 rounded-md focus:ring-amber-500 focus:border-amber-500 sm:text-sm">
+                            <input type="number" name="auto_create_day" id="type_auto_create_day" min="1" max="31" placeholder="e.g. 1 for 1st of month" class="w-full px-3 py-2 border border-slate-300 rounded-md focus:ring-amber-500 focus:border-amber-500 sm:text-sm">
                             <p class="text-[10px] text-slate-400 mt-1">For Weekly: 1=Mon, 7=Sun. For Monthly: 1-31.</p>
                         </div>
                         <div class="pt-2 border-t border-slate-100">
                             <label class="block text-sm font-medium text-slate-700 mb-1">Default Due Days</label>
-                            <input type="number" name="default_due_days" min="0" placeholder="e.g. 3" class="w-full px-3 py-2 border border-slate-300 rounded-md focus:ring-amber-500 focus:border-amber-500 sm:text-sm">
+                            <input type="number" name="default_due_days" id="type_default_due_days" min="0" placeholder="e.g. 3" class="w-full px-3 py-2 border border-slate-300 rounded-md focus:ring-amber-500 focus:border-amber-500 sm:text-sm">
                             <p class="text-[10px] text-slate-400 mt-1">Number of days after auto-creation to set as due date.</p>
                         </div>
                     </div>
@@ -120,7 +126,7 @@ include __DIR__ . '/includes/sidebar.php';
                     <div id="variable-settings" class="space-y-4 pt-2 border-t border-slate-100">
                         <div>
                             <label class="block text-sm font-medium text-slate-700 mb-1">Default Due Date</label>
-                            <input type="date" name="default_due_date" class="w-full px-3 py-2 border border-slate-300 rounded-md focus:ring-amber-500 focus:border-amber-500 sm:text-sm">
+                            <input type="date" name="default_due_date" id="type_default_due_date" class="w-full px-3 py-2 border border-slate-300 rounded-md focus:ring-amber-500 focus:border-amber-500 sm:text-sm">
                             <p class="text-[10px] text-slate-400 mt-1">Target completion date for all events created from this template.</p>
                         </div>
                     </div>
@@ -175,7 +181,18 @@ function toggleFixedSettings() {
     document.getElementById('variable-settings').classList.toggle('hidden', isFixed);
 }
 
-function openTypeModal() {
+function openTypeModal(type = null) {
+    document.getElementById('edit_type_id').value = type ? type.id : '';
+    document.getElementById('type_name').value = type ? type.name : '';
+    document.getElementById('type_is_fixed').checked = type ? (type.is_fixed == 1) : false;
+    document.getElementById('type_recurrence').value = type && type.recurrence ? type.recurrence : 'monthly';
+    document.getElementById('type_auto_create_day').value = type && type.auto_create_day ? type.auto_create_day : '';
+    document.getElementById('type_default_due_days').value = type && type.default_due_days !== null ? type.default_due_days : '';
+    document.getElementById('type_default_due_date').value = type && type.default_due_date ? type.default_due_date : '';
+    
+    document.getElementById('type-modal-title').textContent = type ? 'Edit Event Type' : 'Add New Event Type';
+    toggleFixedSettings();
+
     document.getElementById('type-modal').classList.remove('hidden');
     setTimeout(() => {
         document.getElementById('type-modal').querySelector('.modal-overlay').classList.remove('opacity-0');
@@ -246,14 +263,14 @@ function saveType(e) {
     e.preventDefault();
     showLoading(true);
     const formData = new FormData(e.target);
-    formData.append('action', 'add_type');
+    formData.append('action', 'save_type'); // We'll change add_type to save_type in API
     
     fetch(API_URL, { method: 'POST', body: formData })
         .then(res => res.json())
         .then(data => {
             showLoading(false);
             if (data.success) {
-                showToast('Event type added successfully!', 'success');
+                showToast('Event type saved successfully!', 'success');
                 setTimeout(() => location.reload(), 1000);
             } else showToast(data.error, 'error');
         });

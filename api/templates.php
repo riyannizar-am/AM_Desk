@@ -20,7 +20,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !verify_csrf($_POST['csrf_token']))
 }
 
 switch ($action) {
-    case 'add_type':
+    case 'save_type':
+        $type_id = !empty($_POST['type_id']) ? (int)$_POST['type_id'] : 0;
         $name = trim($_POST['name']);
         $is_fixed = isset($_POST['is_fixed']) ? 1 : 0;
         $recurrence = !empty($_POST['recurrence']) ? $_POST['recurrence'] : null;
@@ -28,12 +29,22 @@ switch ($action) {
         $default_due_days = !empty($_POST['default_due_days']) ? (int)$_POST['default_due_days'] : null;
         $default_due_date = !empty($_POST['default_due_date']) ? $_POST['default_due_date'] : null;
         
-        $stmt = $conn->prepare("INSERT INTO event_types (name, is_fixed, recurrence, auto_create_day, default_due_days, default_due_date) VALUES (?, ?, ?, ?, ?, ?)");
-        $stmt->bind_param("sisiss", $name, $is_fixed, $recurrence, $auto_create_day, $default_due_days, $default_due_date);
-        if ($stmt->execute()) {
-            echo json_encode(['success' => true, 'id' => $conn->insert_id]);
+        if ($type_id > 0) {
+            $stmt = $conn->prepare("UPDATE event_types SET name=?, is_fixed=?, recurrence=?, auto_create_day=?, default_due_days=?, default_due_date=? WHERE id=?");
+            $stmt->bind_param("sisissi", $name, $is_fixed, $recurrence, $auto_create_day, $default_due_days, $default_due_date, $type_id);
+            if ($stmt->execute()) {
+                echo json_encode(['success' => true]);
+            } else {
+                echo json_encode(['error' => $conn->error]);
+            }
         } else {
-            echo json_encode(['error' => $conn->error]);
+            $stmt = $conn->prepare("INSERT INTO event_types (name, is_fixed, recurrence, auto_create_day, default_due_days, default_due_date) VALUES (?, ?, ?, ?, ?, ?)");
+            $stmt->bind_param("sisiss", $name, $is_fixed, $recurrence, $auto_create_day, $default_due_days, $default_due_date);
+            if ($stmt->execute()) {
+                echo json_encode(['success' => true, 'id' => $conn->insert_id]);
+            } else {
+                echo json_encode(['error' => $conn->error]);
+            }
         }
         break;
 
@@ -52,6 +63,15 @@ switch ($action) {
         if ($step_id > 0) {
             $stmt = $conn->prepare("UPDATE substep_templates SET title = ?, description = ? WHERE id = ?");
             $stmt->bind_param("ssi", $title, $description, $step_id);
+            if ($stmt->execute()) {
+                // Sync updated step
+                $sync = $conn->prepare("UPDATE substeps SET title = ?, description = ? WHERE template_id = ? AND event_id IN (SELECT id FROM events WHERE status = 'open')");
+                $sync->bind_param("ssi", $title, $description, $step_id);
+                $sync->execute();
+                echo json_encode(['success' => true]);
+            } else {
+                echo json_encode(['error' => $conn->error]);
+            }
         } else {
             // Get next order
             $res = $conn->query("SELECT MAX(step_order) as max_order FROM substep_templates WHERE event_type_id = $type_id");
@@ -59,17 +79,31 @@ switch ($action) {
             
             $stmt = $conn->prepare("INSERT INTO substep_templates (event_type_id, title, description, step_order) VALUES (?, ?, ?, ?)");
             $stmt->bind_param("issi", $type_id, $title, $description, $next_order);
-        }
-        
-        if ($stmt->execute()) {
-            echo json_encode(['success' => true]);
-        } else {
-            echo json_encode(['error' => $conn->error]);
+            if ($stmt->execute()) {
+                $new_template_id = $conn->insert_id;
+                // Sync new step to open events
+                $ev_res = $conn->query("SELECT id FROM events WHERE event_type_id = $type_id AND status = 'open'");
+                if ($ev_res && $ev_res->num_rows > 0) {
+                    $insert_sync = $conn->prepare("INSERT INTO substeps (event_id, template_id, step_order, title, description) VALUES (?, ?, ?, ?, ?)");
+                    while ($ev = $ev_res->fetch_assoc()) {
+                        $eid = $ev['id'];
+                        $insert_sync->bind_param("iiiss", $eid, $new_template_id, $next_order, $title, $description);
+                        $insert_sync->execute();
+                    }
+                }
+                echo json_encode(['success' => true]);
+            } else {
+                echo json_encode(['error' => $conn->error]);
+            }
         }
         break;
 
     case 'delete_step':
         $step_id = (int)$_POST['step_id'];
+        
+        // Sync deleted step: delete from open events BEFORE template step deletion
+        $conn->query("DELETE FROM substeps WHERE template_id = $step_id AND event_id IN (SELECT id FROM events WHERE status = 'open')");
+        
         $stmt = $conn->prepare("DELETE FROM substep_templates WHERE id = ?");
         $stmt->bind_param("i", $step_id);
         if ($stmt->execute()) {
@@ -105,9 +139,13 @@ switch ($action) {
             $partner_id = $partner['id'];
             $partner_order = $partner['step_order'];
             
-            // Swap
+            // Swap in templates
             $conn->query("UPDATE substep_templates SET step_order = $partner_order WHERE id = $step_id");
             $conn->query("UPDATE substep_templates SET step_order = $curr_order WHERE id = $partner_id");
+            
+            // Sync swap in open events
+            $conn->query("UPDATE substeps SET step_order = CASE WHEN template_id = $step_id THEN $partner_order WHEN template_id = $partner_id THEN $curr_order END WHERE template_id IN ($step_id, $partner_id) AND event_id IN (SELECT id FROM events WHERE status = 'open')");
+            
             echo json_encode(['success' => true]);
         } else {
             echo json_encode(['error' => 'Cannot move further']);

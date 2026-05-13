@@ -80,6 +80,10 @@ include __DIR__ . '/includes/sidebar.php';
                     </div>
                 </div>
                 <div class="flex gap-3">
+                    <button onclick="openEditEventModal()" class="bg-slate-800 text-white hover:bg-slate-900 px-4 py-2 rounded-lg text-sm font-bold transition-all flex items-center shadow-sm">
+                        <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg>
+                        Edit Event
+                    </button>
                     <button onclick="deleteEvent()" class="bg-red-50 text-red-600 hover:bg-red-600 hover:text-white px-4 py-2 rounded-lg text-sm font-bold transition-all flex items-center border border-red-200 shadow-sm">
                         <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
                         Delete Event
@@ -388,6 +392,36 @@ function saveDueDate(e) {
         }
     });
 }
+function openEditEventModal() {
+    document.getElementById('edit-event-modal').classList.remove('hidden');
+}
+
+function closeEditEventModal() {
+    document.getElementById('edit-event-modal').classList.add('hidden');
+}
+
+function saveEditEvent(e) {
+    e.preventDefault();
+    showLoading(true);
+    
+    const formData = new FormData(e.target);
+    formData.append('csrf_token', CSRF_TOKEN);
+    formData.append('event_id', EVENT_ID);
+    
+    fetch(BASE_URL + '/api/edit_event.php', {
+        method: 'POST',
+        body: formData
+    })
+    .then(res => res.json())
+    .then(data => {
+        showLoading(false);
+        if (data.success) {
+            location.reload();
+        } else {
+            showToast(data.error || 'Failed to update event', 'error');
+        }
+    });
+}
 </script>
 
 <!-- Due Date Modal -->
@@ -406,6 +440,42 @@ function saveDueDate(e) {
                 <div class="bg-slate-50 px-6 py-4 flex justify-end space-x-3 border-t border-slate-200">
                     <button type="button" onclick="closeDueDateModal()" class="px-4 py-2 border border-slate-300 shadow-sm text-sm font-medium rounded-md text-slate-700 bg-white hover:bg-slate-50">Cancel</button>
                     <button type="submit" class="btn-primary px-4 py-2 text-sm font-medium rounded-md shadow-sm">Save Due Date</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Edit Event Modal -->
+<div id="edit-event-modal" class="modal hidden fixed inset-0 z-50 overflow-y-auto">
+    <div class="flex items-center justify-center min-h-screen px-4 pt-4 pb-20 text-center sm:p-0">
+        <div class="fixed inset-0 transition-opacity bg-slate-900/50 backdrop-blur-sm" onclick="closeEditEventModal()"></div>
+        <div class="inline-block align-bottom bg-white rounded-xl text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg w-full">
+            <form onsubmit="saveEditEvent(event)">
+                <div class="bg-white px-6 py-6 border-b border-slate-200">
+                    <h3 class="text-lg leading-6 font-semibold text-slate-800">Edit Event</h3>
+                </div>
+                <div class="px-6 py-6 space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">Event Title</label>
+                        <input type="text" name="title" required value="<?= e($event['title']) ?>" class="w-full px-3 py-2 border border-slate-300 rounded-md focus:ring-amber-500 focus:border-amber-500 sm:text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">Description</label>
+                        <textarea name="description" rows="3" class="w-full px-3 py-2 border border-slate-300 rounded-md focus:ring-amber-500 focus:border-amber-500 sm:text-sm"><?= e($event['description'] ?? '') ?></textarea>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">Due Date</label>
+                        <input type="date" name="due_date" value="<?= e($event['due_date'] ?? '') ?>" class="w-full px-3 py-2 border border-slate-300 rounded-md focus:ring-amber-500 focus:border-amber-500 sm:text-sm">
+                    </div>
+                    <div class="flex items-center mt-2">
+                        <input type="checkbox" name="is_important" id="edit_is_important" <?= !empty($event['is_important']) ? 'checked' : '' ?> class="rounded border-slate-300 text-amber-600 focus:ring-amber-500 h-4 w-4">
+                        <label for="edit_is_important" class="ml-2 text-sm text-slate-700 font-medium">Mark as Priority Event</label>
+                    </div>
+                </div>
+                <div class="bg-slate-50 px-6 py-4 flex justify-end space-x-3 border-t border-slate-200">
+                    <button type="button" onclick="closeEditEventModal()" class="px-4 py-2 border border-slate-300 shadow-sm text-sm font-medium rounded-md text-slate-700 bg-white hover:bg-slate-50">Cancel</button>
+                    <button type="submit" class="btn-primary px-4 py-2 text-sm font-medium rounded-md shadow-sm">Save Changes</button>
                 </div>
             </form>
         </div>
